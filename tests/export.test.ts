@@ -54,3 +54,23 @@ test("literal text stays readable and formula prefixes are escaped", () => {
     assert.equal(safeCell(s)[0], "'");
   assert.equal(safeCell("דירה 12"), "דירה 12");
 });
+
+test("PDF tables conserve signed payments, separate years and keep unassigned months explicit", async () => {
+  const { collectionTables } = await import("../src/lib/collection-tables");
+  const input = structuredClone(demoAnalysis);
+  input.residents[0].charges[0].month = "2025-04";
+  const report = reconcile(input);
+  const rows = collectionTables(report);
+  const building = rows.filter((r) => r.title === "סה״כ לבניין");
+  assert.ok(building.some((r) => r.year === "2025"));
+  const cells = building.flatMap((r) => r.cells).filter((c) => c !== null);
+  assert.equal(
+    cells.reduce((n, c) => n + c.charged, 0),
+    report.summary.chargedMinor,
+  );
+  assert.equal(
+    cells.reduce((n, c) => n + c.paid, 0),
+    report.summary.actualMinor,
+  );
+  assert.equal(building.find((r) => r.year === "2025")!.cells[0], null);
+});

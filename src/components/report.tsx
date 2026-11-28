@@ -31,6 +31,7 @@ import {
   EvidenceList,
   localDate,
   Message,
+  Modal,
   type RunInfo,
   UsageLine,
 } from "./common";
@@ -89,7 +90,9 @@ export function Report({
     kind: "room" | "bank";
     id: string;
   } | null>(null);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
+  const [pdfOpen, setPdfOpen] = useState(false);
+  const [building, setBuilding] = useState("");
   const [error, setError] = useState("");
   const s = report.summary,
     m = report.metadata;
@@ -164,17 +167,23 @@ export function Report({
     selected?.kind === "bank"
       ? report.transactions.find((t) => t.id === selected.id)
       : undefined;
-  async function exportData() {
+  async function exportData(format: "excel" | "pdf") {
     if (exporting) return;
     setError("");
-    setExporting(true);
+    setExporting(format);
     try {
+      if (format === "pdf") {
+        const { downloadCollectionPdf } =
+          await import("@/lib/export-collection-pdf");
+        await downloadCollectionPdf(report, building.trim());
+        return;
+      }
       const { downloadWorkbook } = await import("@/lib/export-excel");
       await downloadWorkbook(report, info.usage, info.elapsedMs);
     } catch {
-      setError("דוח ה־Excel לא הופק. ניתן לנסות להוריד אותו שוב.");
+      setError("הפקת הדוח נכשלה. אפשר לנסות להוריד אותו שוב.");
     } finally {
-      setExporting(false);
+      setExporting(null);
     }
   }
   return (
@@ -194,8 +203,20 @@ export function Report({
             <Plus />
             {demo ? "סיום ההדגמה" : "התאמה חדשה"}
           </Button>
-          <Button onClick={exportData} disabled={exporting}>
-            {exporting ? (
+          <Button
+            variant="outline"
+            onClick={() => setPdfOpen(true)}
+            disabled={!!exporting}
+          >
+            {exporting === "pdf" ? (
+              <LoaderCircle className="spin" />
+            ) : (
+              <ArrowDownToLine />
+            )}{" "}
+            הורדת PDF
+          </Button>
+          <Button onClick={() => exportData("excel")} disabled={!!exporting}>
+            {exporting === "excel" ? (
               <LoaderCircle className="spin" />
             ) : (
               <ArrowDownToLine />
@@ -204,6 +225,27 @@ export function Report({
           </Button>
         </div>
       </div>
+      {pdfOpen && (
+        <Modal title="הפקת דוח גבייה" onClose={() => setPdfOpen(false)}>
+          <form
+            className="decision-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setPdfOpen(false);
+              void exportData("pdf");
+            }}
+          >
+            <label htmlFor="pdf-building">שם הבניין או כתובת (רשות)</label>
+            <Input
+              id="pdf-building"
+              maxLength={120}
+              value={building}
+              onChange={(e) => setBuilding(e.target.value)}
+            />
+            <Button type="submit">הורדת דוח הגבייה</Button>
+          </form>
+        </Modal>
+      )}
       {demo && (
         <div className="demo-note">
           <span className="sample-dot" /> דוח לדוגמה{" "}

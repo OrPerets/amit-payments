@@ -10,6 +10,11 @@ import {
   type SourceResident,
   type SourceTransaction,
 } from "../domain/schema";
+import {
+  LedgerConsistencyError,
+  normalize,
+  prepareTransactions,
+} from "../domain/ledger";
 import { reconcile } from "../domain/reconcile";
 import { prepareDocument, MAX_PAIR_BYTES, type Part } from "./documents";
 import { AnalysisError, OutputLimitError } from "./errors";
@@ -147,7 +152,7 @@ export function combineParts(parts: AgentAnalysis[]): AgentAnalysis {
         throw new AnalysisError(
           "נמצאה רשומת דייר ללא מזהה דירה המאפשר איחוד בין חלקי המסמך.",
         );
-      const key = sameText(input.unit);
+      const key = normalize(input.unit);
       const existing = byUnit.get(key);
       const charges = input.charges.map((c, k) => ({
         ...c,
@@ -406,9 +411,15 @@ async function extractPart(
 ): Promise<AgentAnalysis[]> {
   signal.throwIfAborted();
   try {
-    return [await extractFacts(part, provider)];
+    const facts = await extractFacts(part, provider);
+    if (part.role === "bank") prepareTransactions(facts.transactions, []);
+    return [facts];
   } catch (error) {
-    if (!(error instanceof OutputLimitError)) throw error;
+    if (!(
+      error instanceof OutputLimitError ||
+      error instanceof LedgerConsistencyError
+    ))
+      throw error;
     notifySplit();
     if (part.split) {
       const [first, second] = await part.split();
@@ -509,12 +520,22 @@ export async function analyze(
         ),
       );
       verifyCoverage(parts, result.coverage);
+      reconcile(result.analysis);
       analysis = result.analysis;
     } catch (error) {
-      if (!(error instanceof OutputLimitError)) throw error;
+      if (!(
+        error instanceof OutputLimitError ||
+        error instanceof LedgerConsistencyError
+      ))
+        throw error;
+      if (
+        error instanceof LedgerConsistencyError &&
+        (provider.usage?.calls ?? 1) + parts.length > provider.config.maxCalls
+      )
+        throw new AnalysisError(error.message);
       progress({
         stage: "extract",
-        message: "הפלט הראשוני חרג מהמגבלה. ממשיכים בקריאת המקורות בנפרד.",
+        message: "קוראים מחדש את דוח הגבייה ואת תדפיס הבנק בנפרד.",
         completed: 0,
         total: parts.length,
       });
@@ -658,10 +679,10 @@ export async function analyze(
     );
   try {
     reconcile(analysis);
-  } catch {
-    throw new AnalysisError(
-      "הנתונים שחולצו אינם עוברים את בדיקות העקביות החשבונאיות. יש לבדוק את קובצי המקור.",
-    );
+  } catch (error) {
+    if (error instanceof LedgerConsistencyError)
+      throw new AnalysisError(error.message);
+    throw error;
   }
   return analysis;
 }

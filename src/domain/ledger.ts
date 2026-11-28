@@ -7,12 +7,17 @@ import type {
   SourceTransaction,
 } from "./schema";
 
+// Only authored, source-free diagnostics may cross the API boundary.
+export class LedgerConsistencyError extends Error {}
+
 export function total(values: Iterable<number>): number {
   let sum = 0;
   for (const value of values) {
     sum += value;
     if (!Number.isSafeInteger(sum))
-      throw new Error("סכומי המקור חורגים מטווח החישוב הבטוח.");
+      throw new LedgerConsistencyError(
+        "סכומי המקור חורגים מטווח החישוב הבטוח.",
+      );
   }
   return sum;
 }
@@ -49,7 +54,9 @@ export function prepareMetadata(input: AgentAnalysis["metadata"]) {
   const warnings = new Set(input.warnings.filter(Boolean));
   for (const p of [bankPeriod, collectionPeriod]) {
     if (p.start && p.end && p.start > p.end)
-      throw new Error("במסמך זוהתה תקופה שמועד הסיום שלה קודם למועד ההתחלה.");
+      throw new LedgerConsistencyError(
+        "במסמך זוהתה תקופה שמועד הסיום שלה קודם למועד ההתחלה.",
+      );
   }
   const knownCutoffs = [
     input.asOf,
@@ -214,7 +221,7 @@ export function prepareResidents(
       existing ||
       units.has(normalize(r.unit))
     ) {
-      throw new Error(
+      throw new LedgerConsistencyError(
         "זוהו רשומות דירה חופפות או חסרות מזהה. יש לבדוק את דוח הגבייה ולעבד מחדש.",
       );
     }
@@ -254,7 +261,7 @@ export function prepareResidents(
       ]);
       const previous = ids.get(c.id);
       if (previous && previous !== key)
-        throw new Error(
+        throw new LedgerConsistencyError(
           "מזהה חיוב מפנה לשתי רשומות שונות. יש לבדוק את מסמך הגבייה.",
         );
       if (previous || rows.has(key)) {
@@ -331,7 +338,8 @@ export function prepareTransactions(
   const candidates = new Map<string, number>();
   const kept: { item: SourceTransaction; fingerprint: string }[] = [];
   for (const item of items) {
-    if (!item.id.trim()) throw new Error("לתנועת בנק חסר מזהה.");
+    if (!item.id.trim())
+      throw new LedgerConsistencyError("לתנועת בנק חסר מזהה.");
     const proof = sourceEvidence(item.evidence, "bank")[0];
     const locator = proof ? normalize(proof.locator) : "";
     const isPrecise =
@@ -350,7 +358,9 @@ export function prepareTransactions(
     ]);
     const idSignature = JSON.stringify([row, signature]);
     if (ids.has(item.id) && ids.get(item.id) !== idSignature)
-      throw new Error("מזהה תנועת בנק משותף לשורות שונות. נדרש עיבוד מחדש.");
+      throw new LedgerConsistencyError(
+        "מזהה תנועת בנק משותף לשורות שונות. נדרש עיבוד מחדש.",
+      );
     if (!row && ids.has(item.id)) {
       issues.push(
         issue(
@@ -367,7 +377,7 @@ export function prepareTransactions(
     const previous = sourceRows.get(row);
     if (row && previous) {
       if (previous.signature !== signature)
-        throw new Error(
+        throw new LedgerConsistencyError(
           "אותה שורת בנק חולצה עם נתוני עסקה סותרים. נדרשת בדיקת המקור.",
         );
       issues.push(

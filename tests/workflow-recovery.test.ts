@@ -197,3 +197,65 @@ test("physical child slices only own disjoint original indexes and preserve the 
     3,
   );
 });
+
+test("inconsistent joint charge IDs trigger source-separated recovery", async () => {
+  const invalid = structuredClone(demoAnalysis);
+  invalid.residents[0].charges[1].id = invalid.residents[0].charges[0].id;
+  const { provider, calls } = mockProvider((name, content) => {
+    if (name === "reconciliation")
+      return {
+        analysis: invalid,
+        coverage: [
+          ...slice(content).coverage,
+          ...slice([content[0], content[3]]).coverage,
+        ],
+      };
+    if (name === "collection_records")
+      return {
+        metadata,
+        residents: [invalid.residents[0]],
+        discrepancies: [],
+        coverage: slice(content).coverage,
+      };
+    assert.equal(name, "bank_records");
+    return {
+      metadata,
+      transactions: [],
+      discrepancies: [],
+      coverage: slice(content).coverage,
+    };
+  });
+  const result = await analyze(bank, collection, provider, stop, () => {});
+  assert.equal(
+    new Set(result.residents[0].charges.map((c) => c.id)).size,
+    invalid.residents[0].charges.length,
+  );
+  assert.equal(calls.length, 3);
+});
+
+test("unrecoverable accounting conflicts report the specific check", async () => {
+  const invalid = structuredClone(demoAnalysis);
+  invalid.metadata.bankPeriod.start = "2099-01-01";
+  const { provider } = mockProvider((name, content) => {
+    if (name === "reconciliation")
+      return {
+        analysis: invalid,
+        coverage: [
+          ...slice(content).coverage,
+          ...slice([content[0], content[3]]).coverage,
+        ],
+      };
+    const base = {
+      metadata: invalid.metadata,
+      discrepancies: [],
+      coverage: slice(content).coverage,
+    };
+    return name === "bank_records"
+      ? { ...base, transactions: [] }
+      : { ...base, residents: invalid.residents };
+  });
+  await assert.rejects(
+    () => analyze(bank, collection, provider, stop, () => {}),
+    /מועד הסיום שלה קודם/,
+  );
+});
