@@ -7,6 +7,16 @@ export class AnalysisError extends Error {
   }
 }
 
+// Only an explicit output-token limit is eligible for document/batch subdivision.
+export class OutputLimitError extends AnalysisError {
+  constructor() {
+    super(
+      "הניתוח הגיע למגבלת אורך הפלט גם לאחר החלוקה. נסו לבחור תקופה קצרה יותר או להעלות טבלה במקום PDF.",
+    );
+    this.name = "OutputLimitError";
+  }
+}
+
 // Source material and SDK exceptions can contain confidential data.
 export function publicError(error: unknown): string {
   if (error instanceof AnalysisError) return error.message;

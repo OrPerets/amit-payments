@@ -2,7 +2,7 @@ import OpenAI from "openai";
 import type { ResponseInputContent } from "openai/resources/responses/responses";
 import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
-import { AnalysisError } from "./errors";
+import { AnalysisError, OutputLimitError } from "./errors";
 
 export interface Usage {
   inputTokens: number;
@@ -43,10 +43,22 @@ function numberSetting(
   return value;
 }
 
+// Standard regional-neutral pricing: https://developers.openai.com/api/docs/models/gpt-6-luna
+const lunaModel = /^gpt-6-luna(?:-\d{4}-\d{2}-\d{2})?$/;
+function cost(config: Settings, inputTokens: number, outputTokens: number) {
+  const longContext = lunaModel.test(config.model) && inputTokens > 272_000;
+  return (
+    (inputTokens * config.inputPrice * (longContext ? 2 : 1) +
+      outputTokens * config.outputPrice * (longContext ? 1.5 : 1)) /
+    1e6
+  );
+}
 export function settings(): Settings {
-  const model = process.env.OPENAI_MODEL?.trim() || "gpt-5.4-mini";
+  const model = process.env.OPENAI_MODEL?.trim() || "gpt-6-luna";
+  const luna = lunaModel.test(model);
   const mini = /^gpt-5\.4-mini(?:-\d{4}-\d\d-\d\d)?$/.test(model);
   if (
+    !luna &&
     !mini &&
     (!process.env.OPENAI_INPUT_USD_PER_MILLION ||
       !process.env.OPENAI_OUTPUT_USD_PER_MILLION)
@@ -70,20 +82,20 @@ export function settings(): Settings {
     effort,
     maxOutput: numberSetting(
       "OPENAI_MAX_OUTPUT_TOKENS",
-      18000,
+      32768,
       1000,
       64000,
       true,
     ),
     inputPrice: numberSetting(
       "OPENAI_INPUT_USD_PER_MILLION",
-      0.75,
+      luna ? 0.1 : 0.75,
       0.0001,
       2000,
     ),
     outputPrice: numberSetting(
       "OPENAI_OUTPUT_USD_PER_MILLION",
-      4.5,
+      luna ? 0.5 : 4.5,
       0.0001,
       2000,
     ),
@@ -141,9 +153,7 @@ export function createProvider(config: Settings, signal: AbortSignal) {
       counted.input_tokens * 1.1 +
       Buffer.byteLength(JSON.stringify(format.schema)) +
       512;
-    const upper =
-      (inputBound * config.inputPrice + config.maxOutput * config.outputPrice) /
-      1e6;
+    const upper = cost(config, inputBound, config.maxOutput);
     if (usage.estimatedCostUsd + reservedCost + upper > config.maxCost) {
       throw new AnalysisError(
         "המשך העיבוד יחרוג מתקציב הניתוח שהוגדר. יש לבחור תקופה קצרה יותר.",
@@ -156,6 +166,10 @@ export function createProvider(config: Settings, signal: AbortSignal) {
     const response = await client.responses.create(
       {
         ...common,
+        // Explicit-only mode with no breakpoints disables document prompt caching on Luna.
+        ...(lunaModel.test(config.model)
+          ? { prompt_cache_options: { mode: "explicit" as const } }
+          : {}),
         max_output_tokens: config.maxOutput,
         store: false,
         service_tier: "default",
@@ -167,14 +181,42 @@ export function createProvider(config: Settings, signal: AbortSignal) {
       throw new AnalysisError("לא התקבל דיווח צריכה מהשירות. העיבוד הופסק.");
     usage.inputTokens += tokens.input_tokens;
     usage.outputTokens += tokens.output_tokens;
-    usage.estimatedCostUsd +=
-      (tokens.input_tokens * config.inputPrice +
-        tokens.output_tokens * config.outputPrice) /
-      1e6;
+    usage.estimatedCostUsd += cost(
+      config,
+      tokens.input_tokens,
+      tokens.output_tokens,
+    );
     reservedCost -= upper;
-    if (response.status !== "completed" || !response.output_text) {
+    // Inspect refusal signals before considering a smaller retry. Never surface raw refusal content.
+    if (
+      response.output?.some(
+        (item) =>
+          item.type === "message" &&
+          item.content.some((part) => part.type === "refusal"),
+      )
+    ) {
+      throw new AnalysisError("OpenAI סירבה לנתח את המסמך. העיבוד הופסק.");
+    }
+    if (response.status === "incomplete") {
+      const reason = response.incomplete_details?.reason;
+      if (reason === "max_output_tokens") throw new OutputLimitError();
+      if (reason === "content_filter") {
+        throw new AnalysisError(
+          "מסנן התוכן של OpenAI הפסיק את הניתוח. העיבוד הופסק.",
+        );
+      }
       throw new AnalysisError(
-        "השירות החזיר תשובה חלקית או סירב לנתח את המסמך. יש לבחור טווח קצר או להעלות קובץ קריא יותר.",
+        "OpenAI החזירה תשובה חלקית ללא דוח שלם. ניתן לנסות שוב.",
+      );
+    }
+    if (response.status !== "completed") {
+      throw new AnalysisError(
+        "העיבוד ב־OpenAI לא הסתיים בהצלחה. ניתן לנסות שוב.",
+      );
+    }
+    if (!response.output_text?.trim()) {
+      throw new AnalysisError(
+        "OpenAI סיימה את הבקשה ללא פלט לניתוח. ניתן לנסות שוב.",
       );
     }
     try {

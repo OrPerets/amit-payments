@@ -11,7 +11,6 @@ import {
   Banknote,
   BookOpenCheck,
   Check,
-  CircleCheck,
   FileSpreadsheet,
   FileUp,
   Landmark,
@@ -151,7 +150,6 @@ export function UploadScreen({
 }) {
   const [bank, setBank] = useState<File | null>(null);
   const [collection, setCollection] = useState<File | null>(null);
-  const [consent, setConsent] = useState(false);
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
   const [progress, setProgress] = useState<{
@@ -178,7 +176,6 @@ export function UploadScreen({
     const other = role === "bank" ? collection : bank;
     setError("");
     setUsage(undefined);
-    setConsent(false);
     if (file && !/\.(pdf|xlsx|csv)$/i.test(file.name)) {
       setError("יש לבחור קובץ PDF, XLSX או CSV.");
       return;
@@ -191,8 +188,7 @@ export function UploadScreen({
   }
   async function run(e: FormEvent) {
     e.preventDefault();
-    if (!bank || !collection || !consent || !aiConfigured || controller.current)
-      return;
+    if (!bank || !collection || !aiConfigured || controller.current) return;
     setError("");
     setWorking(true);
     onBusy(true);
@@ -346,23 +342,6 @@ export function UploadScreen({
             onChange={(f) => choose("collection", f)}
           />
         </div>
-        <section className="consent-area">
-          <div>
-            <LockKeyhole size={19} />
-            <h3>אישור עיבוד המסמכים</h3>
-          </div>
-          <label>
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={(e) => setConsent(e.target.checked)}
-            />
-            <span>
-              אני מאשר/ת להעביר את תוכן המסמכים לעיבוד באמצעות OpenAI לצורך
-              התאמת התשלומים. ייתכן שספק השירות ישמור מידע בהתאם למדיניותו.
-            </span>
-          </label>
-        </section>
         {error && <Message>{error}</Message>}
         {usage && error && <UsageLine usage={usage} elapsedMs={elapsed} />}
         {!aiConfigured && (
@@ -373,13 +352,14 @@ export function UploadScreen({
         <div className="upload-actions">
           <Button
             type="submit"
-            disabled={!consent || !bank || !collection || !aiConfigured}
+            disabled={!bank || !collection || !aiConfigured}
+            aria-describedby="analysis-disclosure"
           >
-            הפעלת ניתוח <ArrowLeft />
+            שליחת המסמכים לניתוח <ArrowLeft />
           </Button>
-          <span>
-            <CircleCheck size={16} />
-            ניתן לבדוק ולתקן שיוכים לפני הורדת הדוח
+          <span id="analysis-disclosure">
+            <LockKeyhole size={16} aria-hidden="true" />
+            בלחיצה יישלח תוכן שני המסמכים לעיבוד באמצעות OpenAI.
           </span>
         </div>
       </form>

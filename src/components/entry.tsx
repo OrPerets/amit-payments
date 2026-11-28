@@ -13,7 +13,7 @@ import {
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Message } from "./common";
-import { ACCOUNT_NAMES } from "@/lib/account-names";
+import { ACCOUNT_OPTIONS } from "@/lib/account-names";
 
 export function Entry({
   onLogin,
@@ -98,9 +98,9 @@ export function Entry({
               <option disabled value="">
                 בחרו משתמש
               </option>
-              {ACCOUNT_NAMES.map((name) => (
-                <option key={name} value={name}>
-                  {name}
+              {ACCOUNT_OPTIONS.map(({ username, label }) => (
+                <option key={username} value={username}>
+                  {label}
                 </option>
               ))}
             </select>

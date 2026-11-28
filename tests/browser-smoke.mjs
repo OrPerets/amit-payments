@@ -95,6 +95,12 @@ try {
       options.map((option) => option.value).filter(Boolean),
     );
   assert.deepEqual(choices, ["amit", "service", "office", "or"]);
+  assert.deepEqual(await account.locator("option:enabled").allTextContents(), [
+    "עמית",
+    "שירות",
+    "משרד",
+    "אור",
+  ]);
   assert.ok(
     choices.includes(username),
     "SMOKE_USERNAME is not an available option",
@@ -110,33 +116,52 @@ try {
   await page.getByRole("button", { name: "כניסה לסביבת העבודה" }).click();
   await page.getByRole("heading", { name: "התאמה חדשה" }).waitFor();
   await shot("upload");
-  const run = page.getByRole("button", { name: "הפעלת ניתוח" });
+  const run = page.getByRole("button", { name: "שליחת המסמכים לניתוח" });
+  assert.equal(await page.getByRole("checkbox").count(), 0);
+  assert.match(
+    await run.getAttribute("aria-describedby"),
+    /analysis-disclosure/,
+  );
+  assert.match(
+    await page.locator("#analysis-disclosure").innerText(),
+    /OpenAI/,
+  );
+  let analysisRequests = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/analyze") analysisRequests++;
+  });
   assert.ok(await run.isDisabled());
-  if (live) {
-    const bank =
-      "תקופת דוח 2026-03-01 עד 2026-03-31,תאריך חתך 2026-03-31,מטבע ILS\nתאריך,תיאור,זכות בשקלים,אסמכתה\n2026-03-12,דירת בדיקה 91 ועד מרץ 2026 מאת דייר הדגמה,125,DEMO91\n";
-    const collection =
-      "תקופת דוח 2026-03-01 עד 2026-03-31,תאריך חתך 2026-03-31,מטבע ILS\nדירה,שם דייר,חודש חיוב,מועד פירעון,חיוב בשקלים,תשלומים מדווחים בשקלים\n91,דייר הדגמה,2026-03,2026-03-10,200,125\n";
-    await page.getByLabel("תדפיס תנועות הבנק", { exact: true }).setInputFiles({
-      name: "synthetic-bank.csv",
+  const bank =
+    "תקופת דוח 2026-03-01 עד 2026-03-31,תאריך חתך 2026-03-31,מטבע ILS\nתאריך,תיאור,זכות בשקלים,אסמכתה\n2026-03-12,דירת בדיקה 91 ועד מרץ 2026 מאת דייר הדגמה,125,DEMO91\n";
+  const collection =
+    "תקופת דוח 2026-03-01 עד 2026-03-31,תאריך חתך 2026-03-31,מטבע ILS\nדירה,שם דייר,חודש חיוב,מועד פירעון,חיוב בשקלים,תשלומים מדווחים בשקלים\n91,דייר הדגמה,2026-03,2026-03-10,200,125\n";
+  await page.getByLabel("תדפיס תנועות הבנק", { exact: true }).setInputFiles({
+    name: "synthetic-bank.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(bank),
+  });
+  assert.ok(await run.isDisabled());
+  await page
+    .getByLabel("דוח דרישות תשלום / גבייה", { exact: true })
+    .setInputFiles({
+      name: "synthetic-collection.csv",
       mimeType: "text/csv",
-      buffer: Buffer.from(bank),
+      buffer: Buffer.from(collection),
     });
-    await page
-      .getByLabel("דוח דרישות תשלום / גבייה", { exact: true })
-      .setInputFiles({
-        name: "synthetic-collection.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(collection),
-      });
-    assert.ok(await run.isDisabled());
-    await page.getByRole("checkbox").check();
+  assert.equal(analysisRequests, 0);
+  const aiUnavailable = await page
+    .getByText("חיבור OpenAI טרם הוגדר בשרת.", { exact: false })
+    .isVisible();
+  assert.equal(await run.isEnabled(), !aiUnavailable);
+  if (live) {
+    assert.ok(await run.isEnabled());
     const resPromise = page.waitForResponse(
       (r) => new URL(r.url()).pathname === "/api/analyze",
     );
     await run.click();
     const res = await resPromise;
     assert.equal(res.status(), 200);
+    assert.equal(analysisRequests, 1);
     const events = (await res.text())
       .trim()
       .split("\n")
@@ -184,7 +209,7 @@ try {
   }
   assert.deepEqual(issues, []);
   console.log(
-    "Passed login, consent gate, RTL desktop/mobile, evidence, manual review, audit and XLSX download.",
+    "Passed Hebrew login, explicit file submission, RTL desktop/mobile, evidence, manual review, audit and XLSX download.",
   );
 } finally {
   await browser.close();

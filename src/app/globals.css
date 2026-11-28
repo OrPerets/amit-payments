@@ -563,7 +563,6 @@ textarea::placeholder {
   background: #fdfdfa;
 }
 .source-heading h3,
-.consent-area h3,
 .source-item h3,
 .decision-form h3,
 .detail-intro h3 {
@@ -637,13 +636,6 @@ textarea::placeholder {
   display: block;
   color: var(--muted);
 }
-.consent-area {
-  border-radius: 10px;
-  background: #f5f5ef;
-  padding: 18px 20px;
-}
-.consent-area > div,
-.consent-area label,
 .upload-actions > span,
 .coverage summary,
 .table-link,
@@ -651,20 +643,6 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.consent-area label {
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 9px;
-  color: #464a40;
-  cursor: pointer;
-}
-.consent-area input {
-  accent-color: #76601c;
-  width: 17px;
-  height: 17px;
-  margin-top: 4px;
-  flex: none;
 }
 .upload-actions {
   gap: 16px;
@@ -1382,9 +1360,6 @@ tbody tr:hover {
   .file-picked {
     min-height: 100px;
     margin-top: 12px;
-  }
-  .consent-area {
-    padding: 14px;
   }
   .upload-actions {
     align-items: flex-start;

@@ -15,6 +15,7 @@ export interface Part {
   indexes: number[];
   filename: string;
   data: string;
+  split?: () => Promise<[Part, Part]>;
 }
 interface Row {
   index: number;
@@ -40,14 +41,13 @@ function safeText(value: string) {
 
 function createPart(
   role: Role,
-  ordinal: number,
+  id: string,
   context: string,
   indexes: number[],
   bytes: Uint8Array,
   extension: "txt" | "pdf",
   contextIndexes: number[] = [],
 ): Part {
-  const id = role + "-" + ordinal;
   const mime = extension === "pdf" ? "application/pdf" : "text/plain";
   return {
     role,
@@ -110,31 +110,20 @@ function tableParts(
     if (!cleaned.length) continue;
     // Context rows are labelled and never count twice as financial records.
     const contextRows = cleaned.slice(0, 3);
-    let next = 0;
-    while (next < cleaned.length) {
-      const start = next;
-      const batch: Row[] = [];
-      let size = 0;
-      while (
-        next < cleaned.length &&
-        batch.length < (role === "collection" ? 24 : 42)
-      ) {
-        const row = cleaned[next];
-        const chars = JSON.stringify(row).length;
-        if (chars > MAX_CHUNK_CHARS)
-          throw new AnalysisError("שורה בקובץ גדולה מכדי לעבד אותה במלואה.");
-        if (batch.length && size + chars > MAX_CHUNK_CHARS) break;
-        batch.push(row);
-        next++;
-        size += chars;
-      }
+    function build(start: number, end: number, id: string): Part {
+      const batch = cleaned.slice(start, end);
       const preceding = cleaned.slice(Math.max(0, start - 5), start);
       const context =
         start === 0
           ? []
           : Array.from(
               new Map(
-                [...contextRows, ...preceding].map((row) => [row.index, row]),
+                [
+                  ...contextRows.filter(
+                    (row) => row.index < cleaned[start].index,
+                  ),
+                  ...preceding,
+                ].map((row) => [row.index, row]),
               ).values(),
             );
       const source = JSON.stringify({
@@ -144,19 +133,41 @@ function tableParts(
         contextOnlyDoNotExtract: context,
         rowsToExtract: batch,
       });
-      parts.push(
-        createPart(
-          role,
-          parts.length + 1,
-          "Original sheet " +
-            safeText(name) +
-            ". Cite original row and column.",
-          batch.map((r) => r.index),
-          Buffer.from(source),
-          "txt",
-          context.map((r) => r.index),
-        ),
+      const part = createPart(
+        role,
+        id,
+        "Original sheet " + safeText(name) + ". Cite original row and column.",
+        batch.map((r) => r.index),
+        Buffer.from(source),
+        "txt",
+        context.map((r) => r.index),
       );
+      if (end - start > 1) {
+        const middle = start + Math.ceil((end - start) / 2);
+        part.split = async () => [
+          build(start, middle, id + "a"),
+          build(middle, end, id + "b"),
+        ];
+      }
+      return part;
+    }
+    let next = 0;
+    while (next < cleaned.length) {
+      const start = next;
+      let size = 0;
+      while (
+        next < cleaned.length &&
+        next - start < (role === "collection" ? 24 : 42)
+      ) {
+        const row = cleaned[next];
+        const chars = JSON.stringify(row).length;
+        if (chars > MAX_CHUNK_CHARS)
+          throw new AnalysisError("שורה בקובץ גדולה מכדי לעבד אותה במלואה.");
+        if (next > start && size + chars > MAX_CHUNK_CHARS) break;
+        next++;
+        size += chars;
+      }
+      parts.push(build(start, next, role + "-" + (parts.length + 1)));
     }
   }
   return parts;
@@ -307,12 +318,9 @@ async function pdfParts(role: Role, bytes: Uint8Array) {
     );
   const size = role === "collection" ? 1 : 3;
   const parts: Part[] = [];
-  for (let first = 0; first < count; first += size) {
+  async function build(first: number, end: number, id: string): Promise<Part> {
     const pdf = await PDFDocument.create({ updateMetadata: false });
-    const indexes = Array.from(
-      { length: Math.min(size, count - first) },
-      (_, i) => first + i,
-    );
+    const indexes = Array.from({ length: end - first }, (_, i) => first + i);
     // The prior page supplies header / continued unit context but owns no facts in this slice.
     const preceding = first > 0 ? Array.from(new Set([0, first - 1])) : [];
     for (const page of await pdf.copyPages(original, [
@@ -323,24 +331,40 @@ async function pdfParts(role: Role, bytes: Uint8Array) {
       pdf.addPage(page);
     }
     const absolute = indexes.map((i) => i + 1);
+    const part = createPart(
+      role,
+      id,
+      (first > 0
+        ? "The first " +
+          preceding.length +
+          " physical page(s) correspond to original pages " +
+          preceding.map((i) => i + 1).join(", ") +
+          " in this order and are CONTEXT ONLY (global headers, debit/credit direction, continuation); never extract records from them. "
+        : "") +
+        "The target PDF pages are original pages " +
+        absolute.join(", ") +
+        ". Extract only these in order, with original absolute page numbers in evidence.",
+      absolute,
+      await pdf.save(),
+      "pdf",
+      preceding.map((i) => i + 1),
+    );
+    if (end - first > 1) {
+      const middle = first + Math.ceil((end - first) / 2);
+      part.split = () =>
+        Promise.all([
+          build(first, middle, id + "a"),
+          build(middle, end, id + "b"),
+        ]);
+    }
+    return part;
+  }
+  for (let first = 0; first < count; first += size) {
     parts.push(
-      createPart(
-        role,
-        parts.length + 1,
-        (first > 0
-          ? "The first " +
-            preceding.length +
-            " physical page(s) correspond to original pages " +
-            preceding.map((i) => i + 1).join(", ") +
-            " in this order and are CONTEXT ONLY (global headers, debit/credit direction, continuation); never extract records from them. "
-          : "") +
-          "The target PDF pages are original pages " +
-          absolute.join(", ") +
-          ". Extract only these in order, with original absolute page numbers in evidence.",
-        absolute,
-        await pdf.save(),
-        "pdf",
-        preceding.map((i) => i + 1),
+      await build(
+        first,
+        Math.min(count, first + size),
+        role + "-" + (parts.length + 1),
       ),
     );
   }
