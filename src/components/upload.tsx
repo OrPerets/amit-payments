@@ -250,18 +250,42 @@ export function UploadScreen({
     }
   }
   const stageIndex = Object.keys(stages).indexOf(stage);
-  if (working)
+  if (working) {
+    const labels = Object.values(stages);
+    const status = `שלב ${stageIndex + 1} מתוך ${labels.length} · ${stages[stage]}`;
     return (
       <main id="main" className="work-main">
         <div className="page-heading">
           <h1>ניתוח המסמכים</h1>
         </div>
         <section className="work-card processing">
-          <span className="sr-only" role="status">
-            {stages[stage]}
-          </span>
+          <h2 role="status" aria-atomic="true">
+            {status}
+          </h2>
+          <div
+            className="stage-bar"
+            role="progressbar"
+            aria-label="התקדמות הניתוח"
+            aria-valuemin={0}
+            aria-valuemax={labels.length}
+            aria-valuenow={stageIndex}
+            aria-valuetext={status}
+          >
+            {labels.map((label, index) => (
+              <span
+                key={label}
+                className={
+                  index < stageIndex
+                    ? "complete"
+                    : index === stageIndex
+                      ? "active"
+                      : undefined
+                }
+              />
+            ))}
+          </div>
           <ol className="stages">
-            {Object.values(stages).map((s, i) => (
+            {labels.map((s, i) => (
               <li
                 className={
                   i === stageIndex ? "current" : i < stageIndex ? "done" : ""
@@ -280,6 +304,7 @@ export function UploadScreen({
         </section>
       </main>
     );
+  }
   return (
     <main id="main" className="work-main">
       <div className="page-heading">

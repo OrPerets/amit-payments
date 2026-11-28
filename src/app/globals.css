@@ -611,6 +611,38 @@ textarea::placeholder {
     transform: rotate(360deg);
   }
 }
+.stage-bar {
+  display: flex;
+  gap: 5px;
+  max-width: 600px;
+  margin: 20px auto 0;
+}
+.stage-bar span {
+  flex: 1;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--edge);
+}
+.stage-bar .complete {
+  background: var(--green);
+}
+.stage-bar .active {
+  background: linear-gradient(90deg, #b38930 25%, #edcd77 50%, #b38930 75%);
+  background-size: 200% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage-bar .active {
+    animation: stage-sweep 1.8s linear infinite;
+  }
+}
+@keyframes stage-sweep {
+  from {
+    background-position: 0% center;
+  }
+  to {
+    background-position: 200% center;
+  }
+}
 .stages {
   display: flex;
   align-items: center;
