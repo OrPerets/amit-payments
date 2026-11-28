@@ -1,15 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
-import {
-  ArrowLeft,
-  ChartNoAxesColumn,
-  CheckCheck,
-  Eye,
-  EyeOff,
-  FileUp,
-  ListFilter,
-  LoaderCircle,
-} from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Message } from "./common";
@@ -17,11 +8,9 @@ import { ACCOUNT_OPTIONS } from "@/lib/account-names";
 
 export function Entry({
   onLogin,
-  onDemo,
   configured,
 }: {
   onLogin: () => void;
-  onDemo: () => void;
   configured: boolean;
 }) {
   const [interactive, setInteractive] = useState(false);
@@ -68,10 +57,6 @@ export function Entry({
           <div className="entry-heading">
             <i aria-hidden="true" />
             <h1>התאמת תשלומי דיירים</h1>
-            <p>
-              בדקו מי שילם, עבור אילו חודשים ומה נותר לגבות, באמצעות התאמה בין
-              דוח הגבייה לתנועות הבנק.
-            </p>
           </div>
           <form
             className="login-form"
@@ -130,8 +115,7 @@ export function Entry({
             {error && <Message>{error}</Message>}
             {!configured && (
               <Message kind="info">
-                כניסה פרטית תתאפשר לאחר הגדרת המשתמשים בשרת. דוח הדוגמה זמין
-                כעת.
+                כניסה פרטית תתאפשר לאחר הגדרת המשתמשים בשרת.
               </Message>
             )}
             <Button
@@ -143,40 +127,7 @@ export function Entry({
               <ArrowLeft />
             </Button>
           </form>
-          <button type="button" className="demo-link" onClick={onDemo}>
-            <span className="demo-icon">
-              <ChartNoAxesColumn />
-            </span>
-            <span>
-              <strong>פתיחת דוח לדוגמה</strong>
-              <small>התנסות עם נתונים בדויים</small>
-            </span>
-            <ArrowLeft className="demo-arrow" />
-          </button>
         </div>
-        <figure className="entry-photo">
-          <img
-            src="/brand/residence.webp"
-            alt=""
-            fetchPriority="high"
-            width="1120"
-            height="1400"
-          />
-          <figcaption>
-            <div>
-              <FileUp />
-              <span>העלאת מסמכים</span>
-            </div>
-            <div>
-              <ListFilter />
-              <span>בדיקת התאמות</span>
-            </div>
-            <div>
-              <CheckCheck />
-              <span>הפקת דוח</span>
-            </div>
-          </figcaption>
-        </figure>
       </section>
     </main>
   );

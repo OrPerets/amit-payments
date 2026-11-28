@@ -50,37 +50,7 @@ try {
   await page.evaluate(() => document.fonts.ready);
   await shot("login");
   assert.equal(await page.locator("html").getAttribute("dir"), "rtl");
-  await page.getByRole("button", { name: /פתיחת דוח לדוגמה/ }).click();
-  await page.getByRole("heading", { name: "סיכום הגבייה" }).waitFor();
-  await shot("report");
-  await page.getByRole("button", { name: "פירוט דירה 1", exact: true }).click();
-  await page.getByRole("table", { name: "פירוט חודשי" }).waitFor();
-  await page.getByRole("button", { name: "סגירה", exact: true }).click();
-  await page.getByRole("button", { name: /תנועות לבדיקה/ }).click();
-  await page.locator("tbody tr").first().getByRole("button").click();
-  await page
-    .getByRole("combobox", { name: "פעולה", exact: true })
-    .selectOption("exclude");
-  await page.getByLabel("נימוק להחלטה").fill("החלטת בדיקה על נתוני הדגמה");
-  await page.getByRole("button", { name: "שמירת החלטה ועדכון הדוח" }).click();
-  await page
-    .getByRole("button", { name: "החלטות ידניות", exact: true })
-    .click();
-  await page.getByText("החלטת בדיקה על נתוני הדגמה", { exact: true }).waitFor();
-  const sample = await workbook();
-  assert.equal(
-    sample.worksheets[6].getCell("E2").value,
-    "החלטת בדיקה על נתוני הדגמה",
-  );
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "דירות", exact: true }).click();
-  assert.ok(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth + 1,
-    ),
-  );
-  await shot("mobile-report");
-  await page.getByRole("button", { name: "סיום ההדגמה" }).click();
   await shot("mobile-login");
   await page.setViewportSize({ width: 1440, height: 900 });
   const { SMOKE_USERNAME: username, SMOKE_PASSWORD: password } = process.env;
@@ -118,14 +88,6 @@ try {
   await shot("upload");
   const run = page.getByRole("button", { name: "שליחת המסמכים לניתוח" });
   assert.equal(await page.getByRole("checkbox").count(), 0);
-  assert.match(
-    await run.getAttribute("aria-describedby"),
-    /analysis-disclosure/,
-  );
-  assert.match(
-    await page.locator("#analysis-disclosure").innerText(),
-    /OpenAI/,
-  );
   let analysisRequests = 0;
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/api/analyze") analysisRequests++;
@@ -206,6 +168,53 @@ try {
         balance: 75,
       }),
     );
+  }
+  if (!live && !aiUnavailable) {
+    const { tsImport } = await import("tsx/esm/api");
+    const { demoAnalysis } = await tsImport(
+      "../src/domain/demo.ts",
+      import.meta.url,
+    );
+    await page.route("**/api/analyze", (route) =>
+      route.fulfill({
+        contentType: "application/x-ndjson",
+        body: JSON.stringify({ type: "result", analysis: demoAnalysis }) + "\n",
+      }),
+    );
+    await run.click();
+    await page.getByRole("heading", { name: "סיכום הגבייה" }).waitFor();
+    await shot("report");
+    await page
+      .getByRole("button", { name: "פירוט דירה 1", exact: true })
+      .click();
+    await page.getByRole("table", { name: "פירוט חודשי" }).waitFor();
+    await page.getByRole("button", { name: "סגירה", exact: true }).click();
+    await page.getByRole("button", { name: /תנועות לבדיקה/ }).click();
+    await page.locator("tbody tr").first().getByRole("button").click();
+    await page
+      .getByRole("combobox", { name: "פעולה", exact: true })
+      .selectOption("exclude");
+    await page.getByLabel("נימוק להחלטה").fill("החלטת בדיקה על נתוני הדגמה");
+    await page.getByRole("button", { name: "שמירת החלטה ועדכון הדוח" }).click();
+    await page
+      .getByRole("button", { name: "החלטות ידניות", exact: true })
+      .click();
+    await page
+      .getByText("החלטת בדיקה על נתוני הדגמה", { exact: true })
+      .waitFor();
+    const sample = await workbook();
+    assert.equal(
+      sample.worksheets[6].getCell("E2").value,
+      "החלטת בדיקה על נתוני הדגמה",
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "דירות", exact: true }).click();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+      ),
+    );
+    await shot("mobile-report");
   }
   assert.deepEqual(issues, []);
   console.log(

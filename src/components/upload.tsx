@@ -8,14 +8,11 @@ import {
 } from "react";
 import {
   ArrowLeft,
-  Banknote,
   BookOpenCheck,
   Check,
   FileSpreadsheet,
   FileUp,
   Landmark,
-  LoaderCircle,
-  LockKeyhole,
   Upload,
   X,
 } from "lucide-react";
@@ -139,12 +136,10 @@ function FileBox({
 }
 export function UploadScreen({
   onResult,
-  onDemo,
   aiConfigured,
   onBusy,
 }: {
   onResult: (a: AgentAnalysis, info: RunInfo) => void;
-  onDemo: () => void;
   aiConfigured: boolean;
   onBusy: (v: boolean) => void;
 }) {
@@ -152,25 +147,11 @@ export function UploadScreen({
   const [collection, setCollection] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
-  const [progress, setProgress] = useState<{
-    stage: Stage;
-    message: string;
-    completed: number;
-    total: number;
-  }>({ stage: "prepare", message: "", completed: 0, total: 1 });
+  const [stage, setStage] = useState<Stage>("prepare");
   const [usage, setUsage] = useState<Usage>();
   const [elapsed, setElapsed] = useState(0);
   const controller = useRef<AbortController | null>(null);
-  const start = useRef(0);
   useEffect(() => () => controller.current?.abort(), []);
-  useEffect(() => {
-    if (!working) return;
-    const timer = window.setInterval(
-      () => setElapsed(Date.now() - start.current),
-      1000,
-    );
-    return () => clearInterval(timer);
-  }, [working]);
   function choose(role: "bank" | "collection", file: File | null) {
     const setter = role === "bank" ? setBank : setCollection;
     const other = role === "bank" ? collection : bank;
@@ -194,13 +175,7 @@ export function UploadScreen({
     onBusy(true);
     setElapsed(0);
     setUsage(undefined);
-    start.current = Date.now();
-    setProgress({
-      stage: "prepare",
-      message: "שולחים את המסמכים לעיבוד",
-      completed: 0,
-      total: 1,
-    });
+    setStage("prepare");
     const abort = new AbortController();
     controller.current = abort;
     try {
@@ -227,7 +202,7 @@ export function UploadScreen({
         if (!line.trim()) return;
         const event = JSON.parse(line) as StreamEvent;
         if (event.type === "progress") {
-          setProgress(event);
+          setStage(event.stage);
           setUsage(event.usage);
           setElapsed(event.elapsedMs);
           return;
@@ -274,26 +249,24 @@ export function UploadScreen({
       onBusy(false);
     }
   }
-  const stageIndex = Object.keys(stages).indexOf(progress.stage);
+  const stageIndex = Object.keys(stages).indexOf(stage);
   if (working)
     return (
       <main id="main" className="work-main">
         <div className="page-heading">
           <h1>ניתוח המסמכים</h1>
-          <p>מזהים רשומות, בודקים שיוכים ומחשבים את היתרות.</p>
         </div>
         <section className="work-card processing">
-          <span className="processing-mark">
-            <LoaderCircle className="spin" />
+          <span className="sr-only" role="status">
+            {stages[stage]}
           </span>
-          <h2 aria-live="polite">{stages[progress.stage]}</h2>
-          <p role="status">{progress.message}</p>
           <ol className="stages">
             {Object.values(stages).map((s, i) => (
               <li
                 className={
                   i === stageIndex ? "current" : i < stageIndex ? "done" : ""
                 }
+                aria-current={i === stageIndex ? "step" : undefined}
                 key={s}
               >
                 {i < stageIndex ? <Check /> : <i />}
@@ -301,12 +274,6 @@ export function UploadScreen({
               </li>
             ))}
           </ol>
-          {progress.total > 1 && (
-            <span className="muted">
-              יחידות עיבוד {progress.completed} מתוך {progress.total}
-            </span>
-          )}
-          <UsageLine usage={usage} elapsedMs={elapsed} />
           <Button variant="outline" onClick={() => controller.current?.abort()}>
             הפסקת העיבוד
           </Button>
@@ -315,25 +282,16 @@ export function UploadScreen({
     );
   return (
     <main id="main" className="work-main">
-      <div className="page-heading with-action">
-        <div>
-          <h1>התאמה חדשה</h1>
-          <p>העלו את שני מסמכי הבניין כדי לבדוק את מצב הגבייה לכל דירה.</p>
-        </div>
-        <Button variant="outline" onClick={onDemo}>
-          <Banknote />
-          דוח לדוגמה
-        </Button>
+      <div className="page-heading">
+        <h1>התאמה חדשה</h1>
+        <p>העלו את שני מסמכי הבניין כדי לבדוק את מצב הגבייה לכל דירה.</p>
       </div>
       <form className="work-card upload-card" onSubmit={run}>
         <div className="section-title">
           <span className="title-icon">
             <FileUp />
           </span>
-          <div>
-            <h2>העלאת מסמכים</h2>
-            <p>PDF, Excel או CSV בעברית ובאנגלית · עד 4 MB לשני הקבצים יחד</p>
-          </div>
+          <h2>העלאת מסמכים</h2>
         </div>
         <div className="source-grid">
           <FileBox bank file={bank} onChange={(f) => choose("bank", f)} />
@@ -345,22 +303,15 @@ export function UploadScreen({
         {error && <Message>{error}</Message>}
         {usage && error && <UsageLine usage={usage} elapsedMs={elapsed} />}
         {!aiConfigured && (
-          <Message kind="info">
-            חיבור OpenAI טרם הוגדר בשרת. אפשר לעיין בדוח לדוגמה.
-          </Message>
+          <Message kind="info">חיבור OpenAI טרם הוגדר בשרת.</Message>
         )}
         <div className="upload-actions">
           <Button
             type="submit"
             disabled={!bank || !collection || !aiConfigured}
-            aria-describedby="analysis-disclosure"
           >
             שליחת המסמכים לניתוח <ArrowLeft />
           </Button>
-          <span id="analysis-disclosure">
-            <LockKeyhole size={16} aria-hidden="true" />
-            בלחיצה יישלח תוכן שני המסמכים לעיבוד באמצעות OpenAI.
-          </span>
         </div>
       </form>
     </main>

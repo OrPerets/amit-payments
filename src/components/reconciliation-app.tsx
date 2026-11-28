@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { demoAnalysis } from "@/domain/demo";
 import { reconcile } from "@/domain/reconcile";
 import type {
   AgentAnalysis,
@@ -23,7 +22,6 @@ export function ReconciliationApp({
   aiConfigured?: boolean;
 }) {
   const [signedIn, setSignedIn] = useState(authenticated);
-  const [demo, setDemo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [privacy, setPrivacy] = useState(false);
   const [confirm, setConfirm] = useState<"logout" | "new" | null>(null);
@@ -33,14 +31,14 @@ export function ReconciliationApp({
   const [loggingOut, setLoggingOut] = useState(false);
   const analysis = useRef<AgentAnalysis | null>(null);
   useEffect(() => {
-    if (!busy && (!report || demo)) return;
+    if (!busy && !report) return;
     const prevent = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", prevent);
     return () => window.removeEventListener("beforeunload", prevent);
-  }, [busy, report, demo]);
+  }, [busy, report]);
   function show(a: AgentAnalysis, runInfo: RunInfo) {
     const result = reconcile(a, []);
     analysis.current = a;
@@ -49,17 +47,12 @@ export function ReconciliationApp({
     setError("");
     window.scrollTo(0, 0);
   }
-  function openDemo() {
-    show(demoAnalysis, {});
-    setDemo(true);
-  }
   function clear() {
     analysis.current = null;
     setReport(null);
     setInfo({});
     setError("");
     setBusy(false);
-    setDemo(false);
     setConfirm(null);
     window.scrollTo(0, 0);
   }
@@ -81,10 +74,6 @@ export function ReconciliationApp({
     }
   }
   function exit() {
-    if (demo) {
-      clear();
-      return;
-    }
     if (report || busy) {
       setConfirm("logout");
       return;
@@ -102,7 +91,7 @@ export function ReconciliationApp({
       </a>
       <Header
         authenticated={signedIn}
-        demo={demo}
+        demo={false}
         onExit={exit}
         onPrivacy={() => setPrivacy(true)}
       />
@@ -115,14 +104,13 @@ export function ReconciliationApp({
         <Report
           report={report}
           info={info}
-          demo={demo}
+          demo={false}
           onDecision={decide}
-          onNew={() => (demo ? clear() : setConfirm("new"))}
+          onNew={() => setConfirm("new")}
         />
       ) : signedIn ? (
         <UploadScreen
           onResult={show}
-          onDemo={openDemo}
           onBusy={setBusy}
           aiConfigured={aiConfigured}
         />
@@ -133,7 +121,6 @@ export function ReconciliationApp({
             setSignedIn(true);
             setError("");
           }}
-          onDemo={openDemo}
         />
       )}
       <footer className="site-footer">
