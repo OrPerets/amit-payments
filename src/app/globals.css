@@ -1356,3 +1356,47 @@ tbody tr:hover {
     margin-inline-start: auto;
   }
 }
+
+.feedback-form {
+  display: grid;
+  gap: 10px;
+}
+.feedback-form textarea {
+  resize: vertical;
+}
+.feedback-form .btn {
+  justify-self: start;
+}
+.feedback-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0 8px;
+}
+.feedback-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.feedback-table th,
+.feedback-table td {
+  text-align: start;
+  vertical-align: top;
+  padding: 8px 5px;
+  white-space: normal;
+}
+.feedback-table th:nth-child(2) {
+  width: 4em;
+}
+.feedback-table th:nth-child(3) {
+  width: 6em;
+}
+.feedback-table td:first-child {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.feedback-table select {
+  width: 100%;
+  min-width: 0;
+}

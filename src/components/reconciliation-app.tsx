@@ -7,6 +7,7 @@ import type {
   Reconciliation,
 } from "@/domain/types";
 import { Header, Message, Modal, Privacy, type RunInfo } from "./common";
+import { Feedback } from "./feedback";
 import { Entry } from "./entry";
 import { Report } from "./report";
 import { UploadScreen } from "./upload";
@@ -23,6 +24,7 @@ export function ReconciliationApp({
 }) {
   const [signedIn, setSignedIn] = useState(authenticated);
   const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState(false);
   const [privacy, setPrivacy] = useState(false);
   const [confirm, setConfirm] = useState<"logout" | "new" | null>(null);
   const [report, setReport] = useState<Reconciliation | null>(null);
@@ -96,6 +98,7 @@ export function ReconciliationApp({
         demo={false}
         showReportTitle={!!report}
         onExit={exit}
+        onFeedback={() => setFeedback(true)}
         onPrivacy={() => setPrivacy(true)}
       />
       {error && (
@@ -132,6 +135,7 @@ export function ReconciliationApp({
         <i />
         <span>מערכת התאמת תשלומי דיירים</span>
       </footer>
+      {signedIn && feedback && <Feedback onClose={() => setFeedback(false)} />}
       {privacy && <Privacy onClose={() => setPrivacy(false)} />}
       {confirm && (
         <Modal

@@ -96,7 +96,7 @@ export function sessionUsername(
 export function validSession(value: string | undefined, now = Date.now()) {
   return sessionUsername(value, now) !== null;
 }
-function tokenFromRequest(request: Request) {
+export function requestSessionToken(request: Request) {
   return request.headers
     .get("cookie")
     ?.split(/;\s*/)
@@ -104,7 +104,7 @@ function tokenFromRequest(request: Request) {
     ?.slice(SESSION_COOKIE.length + 1);
 }
 export function authenticatedSession(request: Request) {
-  const token = tokenFromRequest(request);
+  const token = requestSessionToken(request);
   return token && validSession(token) ? token : null;
 }
 export async function requireSession(request: Request) {
@@ -161,7 +161,7 @@ export function allowLoginAttempt(request: Request) {
   );
 }
 export async function consumeAnalysisQuota(request: Request) {
-  const username = sessionUsername(tokenFromRequest(request));
+  const username = sessionUsername(requestSessionToken(request));
   if (!username) return false;
   const hour = 3_600_000;
   return (

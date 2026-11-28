@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { X, ShieldCheck, LockKeyhole, LogOut } from "lucide-react";
+import { X, ShieldCheck, LockKeyhole, Mail, LogOut } from "lucide-react";
 import type { Confidence, Evidence } from "@/domain/types";
 import { Button } from "./ui/button";
 
@@ -140,12 +140,14 @@ export function Header({
   showReportTitle,
   onExit,
   onPrivacy,
+  onFeedback,
 }: {
   authenticated: boolean;
   demo: boolean;
   showReportTitle: boolean;
   onExit: () => void;
   onPrivacy: () => void;
+  onFeedback: () => void;
 }) {
   return (
     <header className="site-header">
@@ -167,6 +169,16 @@ export function Header({
               : "header-tools"
           }
         >
+          {authenticated && (
+            <button
+              className="head-link feedback-link"
+              title="הערות לשיפור ולתיקון"
+              aria-label="הערות לשיפור ולתיקון"
+              onClick={onFeedback}
+            >
+              <Mail size={20} />
+            </button>
+          )}
           {demo && <span className="demo-badge">הדגמה</span>}
           <button
             className="head-link privacy-link"

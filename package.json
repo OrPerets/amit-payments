@@ -19,6 +19,7 @@
   "dependencies": {
     "@radix-ui/react-slot": "1.5.0",
     "@tailwindcss/postcss": "4.3.5",
+    "@vercel/blob": "2.9.0",
     "@vercel/functions": "3.12.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
