@@ -67,8 +67,8 @@ try {
   assert.deepEqual(choices, ["amit", "service", "office", "or"]);
   assert.deepEqual(await account.locator("option:enabled").allTextContents(), [
     "עמית",
-    "שירות",
-    "משרד",
+    "מאיה",
+    "רבקה",
     "אור",
   ]);
   assert.ok(

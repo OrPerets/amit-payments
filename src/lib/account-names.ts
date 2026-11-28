@@ -1,6 +1,6 @@
 export const ACCOUNT_OPTIONS = [
   { username: "amit", label: "עמית" },
-  { username: "service", label: "שירות" },
-  { username: "office", label: "משרד" },
+  { username: "service", label: "מאיה" },
+  { username: "office", label: "רבקה" },
   { username: "or", label: "אור" },
 ] as const;
