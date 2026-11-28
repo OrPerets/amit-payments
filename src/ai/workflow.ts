@@ -688,6 +688,9 @@ export async function analyze(
 }
 
 export type AnalysisEvent =
-  | ({ type: "progress" } & Progress & { elapsedMs: number; usage: Usage })
+  | ({ type: "progress"; startedAt?: number } & Progress & {
+        elapsedMs: number;
+        usage: Usage;
+      })
   | { type: "result"; analysis: AgentAnalysis; elapsedMs: number; usage: Usage }
   | { type: "error"; message: string; elapsedMs: number; usage: Usage };

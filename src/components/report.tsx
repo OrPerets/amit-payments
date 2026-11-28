@@ -2,23 +2,21 @@
 import { useMemo, useState } from "react";
 import {
   ArrowDownToLine,
-  ArrowLeft,
   ArrowLeftRight,
   CalendarDays,
   CheckCheck,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ClipboardList,
   ExternalLink,
   FileClock,
   FileWarning,
-  Landmark,
+  House,
   ListChecks,
-  ListFilter,
   LoaderCircle,
   Plus,
   Search,
-  Wallet,
+  SlidersHorizontal,
 } from "lucide-react";
 import type {
   ManualDecision,
@@ -45,9 +43,11 @@ import {
 } from "./report-details";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import { ReportAmount, ReportSummary } from "./report-summary";
+import results from "./report-results.module.css";
 type Tab = "rooms" | "bank" | "issues" | "history";
 const tabs = [
-  ["rooms", "דירות", ClipboardList],
+  ["rooms", "דירות", House],
   ["bank", "תנועות בנק", ArrowLeftRight],
   ["issues", "חריגים ופערים", FileWarning],
   ["history", "החלטות ידניות", FileClock],
@@ -61,6 +61,26 @@ const issueLabel = {
   other: "חריגה אחרת",
 };
 const perPage = 20;
+const reportMonths = new Intl.DateTimeFormat("he-IL", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function commonPeriod({
+  bankPeriod,
+  collectionPeriod,
+}: Reconciliation["metadata"]) {
+  const { start, end } = bankPeriod;
+  if (
+    !start ||
+    !end ||
+    start !== collectionPeriod.start ||
+    end !== collectionPeriod.end
+  )
+    return null;
+  return reportMonths.formatRange(new Date(start), new Date(end));
+}
 function Empty({ children }: { children: React.ReactNode }) {
   return (
     <p className="empty">
@@ -187,10 +207,17 @@ export function Report({
     }
   }
   return (
-    <main id="main" className="work-main report-main">
-      <div className="page-heading with-action">
+    <main id="main" className="report-main">
+      <div className="report-heading">
         <div>
-          <h1>סיכום הגבייה</h1>
+          <div className="report-title">
+            <h1>סיכום הגבייה</h1>
+            {demo && (
+              <span className="report-sample" title="כל הנתונים בדויים">
+                דוח לדוגמה
+              </span>
+            )}
+          </div>
           <p>
             <CalendarDays size={16} />
             {m.asOf ? "נכון ל־" + localDate(m.asOf) : "תאריך חתך לא ידוע"}
@@ -198,7 +225,7 @@ export function Report({
             <span className="tiny-dot" /> {s.transactionCount} תנועות בנק
           </p>
         </div>
-        <div className="head-actions">
+        <div className="report-actions">
           <Button variant="outline" onClick={onNew}>
             <Plus />
             {demo ? "סיום ההדגמה" : "התאמה חדשה"}
@@ -206,6 +233,7 @@ export function Report({
           <Button
             variant="outline"
             onClick={() => setPdfOpen(true)}
+            aria-label="הורדת PDF"
             disabled={!!exporting}
           >
             {exporting === "pdf" ? (
@@ -213,15 +241,19 @@ export function Report({
             ) : (
               <ArrowDownToLine />
             )}{" "}
-            הורדת PDF
+            <span className="download-label">הורדת</span> PDF
           </Button>
-          <Button onClick={() => exportData("excel")} disabled={!!exporting}>
+          <Button
+            onClick={() => exportData("excel")}
+            disabled={!!exporting}
+            aria-label="הורדת Excel"
+          >
             {exporting === "excel" ? (
               <LoaderCircle className="spin" />
             ) : (
               <ArrowDownToLine />
             )}
-            הורדת Excel
+            <span className="download-label">הורדת</span> Excel
           </Button>
         </div>
       </div>
@@ -246,69 +278,19 @@ export function Report({
           </form>
         </Modal>
       )}
-      {demo && (
-        <div className="demo-note">
-          <span className="sample-dot" /> דוח לדוגמה{" "}
-          <span>
-            כל הנתונים בדויים. אפשר לבדוק תנועה, לעדכן שיוך ולהוריד את הדוח.
-          </span>
-        </div>
-      )}
       {error && <Message>{error}</Message>}
-      <section className="metric-grid" aria-label="סיכומי התאמה">
-        <div className="metric">
-          <span>
-            <ClipboardList />
-            חיובים שהגיע מועד תשלומם
-          </span>
-          <strong>
-            <bdi>{money(s.dueMinor)}</bdi>
-          </strong>
-          <small>חיובים עתידיים {money(s.futureMinor)}</small>
-        </div>
-        <div className="metric">
-          <span>
-            <Landmark />
-            תשלומים בפועל בבנק
-          </span>
-          <strong>
-            <bdi>{money(s.actualMinor)}</bdi>
-          </strong>
-          <small>לאחר החזרים של {money(s.refundedMinor)}</small>
-        </div>
-        <div className="metric">
-          <span>
-            <Wallet />
-            יתרת חוב ידועה
-          </span>
-          <strong>
-            <bdi>{money(s.balanceMinor)}</bdi>
-          </strong>
-          <small>יתרות זכות {money(s.creditMinor)}</small>
-        </div>
-        <button
-          className="metric metric-review"
-          onClick={() => switchTab("bank", "pending")}
-        >
-          <span>
-            <ListFilter />
-            תנועות לבדיקה
-          </span>
-          <strong>{s.reviewCount}</strong>
-          <small>
-            פתיחת רשימת התנועות <ArrowLeft size={15} />
-          </small>
-        </button>
-      </section>
-      <details
-        className="coverage"
-        open={!demo || m.warnings.length > 0 || undefined}
-      >
+      <ReportSummary
+        report={report}
+        onReview={() => switchTab("bank", "pending")}
+      />
+      <details className="coverage" open={m.warnings.length > 0}>
         <summary>
           <CalendarDays />
           {m.warnings.length
             ? "תקופות המסמכים ומגבלות ההשוואה"
             : "תקופות המסמכים ונתוני העיבוד"}
+          <span className="coverage-period">{commonPeriod(m)}</span>
+          <ChevronDown className="coverage-toggle" />
         </summary>
         <div className="coverage-inner">
           <div>
@@ -340,68 +322,77 @@ export function Report({
         )}
         {!demo && <UsageLine {...info} />}
       </details>
-      <section className="work-card results">
-        <nav className="tab-list" aria-label="תצוגת תוצאות">
-          {tabs.map(([id, label, Icon]) => (
-            <button
-              key={id}
-              aria-current={tab === id ? "page" : undefined}
-              onClick={() => switchTab(id)}
-              className={tab === id ? "selected" : ""}
-            >
-              <Icon />
-              {label}
-            </button>
-          ))}
-        </nav>
-        {(tab === "rooms" || tab === "bank") && (
-          <div className="table-toolbar">
-            <div className="search-wrap">
-              <Search />
-              <Input
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setPage(0);
-                }}
-                placeholder={
-                  tab === "rooms"
-                    ? "חיפוש דירה או דייר"
-                    : "חיפוש תיאור, תאריך או אסמכתה"
-                }
-                aria-label={
-                  tab === "rooms" ? "חיפוש דירה או דייר" : "חיפוש תנועה"
-                }
-              />
+      <section className={results.panel}>
+        <div className={results.toolbar}>
+          <nav className={results.tabs} aria-label="תצוגת תוצאות">
+            {tabs.map(([id, label, Icon]) => (
+              <button
+                key={id}
+                aria-current={tab === id ? "page" : undefined}
+                onClick={() => switchTab(id)}
+              >
+                <Icon aria-hidden="true" />
+                {label}
+                {id === "rooms" && tab === id && (
+                  <span className={results.badge} aria-hidden="true">
+                    {s.residentCount}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+          {(tab === "rooms" || tab === "bank") && (
+            <div className={results.filters}>
+              <div className={results.search}>
+                <Search aria-hidden="true" />
+                <Input
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setPage(0);
+                  }}
+                  placeholder={
+                    tab === "rooms"
+                      ? "חיפוש דירה או דייר"
+                      : "חיפוש תיאור, תאריך או אסמכתה"
+                  }
+                  aria-label={
+                    tab === "rooms" ? "חיפוש דירה או דייר" : "חיפוש תנועה"
+                  }
+                />
+              </div>
+              <div className={results.filter}>
+                <SlidersHorizontal aria-hidden="true" />
+                <select
+                  aria-label="סינון לפי מצב"
+                  value={filter}
+                  onChange={(e) => {
+                    setFilter(e.target.value);
+                    setPage(0);
+                  }}
+                >
+                  <option value="all">כל המצבים</option>
+                  {tab === "rooms" ? (
+                    Object.entries(residentLabel).map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {l}
+                      </option>
+                    ))
+                  ) : (
+                    <>
+                      <option value="pending">כל התנועות לבדיקה</option>
+                      {Object.entries(transactionLabel).map(([v, l]) => (
+                        <option key={v} value={v}>
+                          {l}
+                        </option>
+                      ))}
+                    </>
+                  )}
+                </select>
+              </div>
             </div>
-            <select
-              aria-label="סינון לפי מצב"
-              value={filter}
-              onChange={(e) => {
-                setFilter(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="all">כל המצבים</option>
-              {tab === "rooms" ? (
-                Object.entries(residentLabel).map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))
-              ) : (
-                <>
-                  <option value="pending">כל התנועות לבדיקה</option>
-                  {Object.entries(transactionLabel).map(([v, l]) => (
-                    <option key={v} value={v}>
-                      {l}
-                    </option>
-                  ))}
-                </>
-              )}
-            </select>
-          </div>
-        )}
+          )}
+        </div>
         {tab === "rooms" &&
           (count ? (
             <div
@@ -409,11 +400,14 @@ export function Report({
               tabIndex={0}
               aria-label="סטטוס תשלומים לפי דירה"
             >
-              <table className="rooms-table">
+              <table className={results.rooms}>
                 <thead>
                   <tr>
+                    <th scope="col">
+                      <span className={results.desktopOnly}>דירה</span>
+                      <span className={results.mobileOnly}>דירה ודייר</span>
+                    </th>
                     {[
-                      "דירה",
                       "בעלים / דייר",
                       "סך חיובים",
                       "שולם בפועל",
@@ -421,7 +415,9 @@ export function Report({
                       "מצב",
                       "",
                     ].map((h, i) => (
-                      <th key={i}>{h}</th>
+                      <th scope="col" key={i}>
+                        {h}
+                      </th>
                     ))}
                   </tr>
                 </thead>
@@ -429,21 +425,12 @@ export function Report({
                   {range(rooms).map((r: ResidentResult) => (
                     <tr key={r.id}>
                       <td>
-                        <strong className="desktop-cell-text">{r.unit}</strong>
-                        <button
-                          type="button"
-                          className="mobile-row-link"
-                          aria-label={"פירוט דירה " + r.unit}
-                          onClick={() =>
-                            setSelected({ kind: "room", id: r.id })
-                          }
-                        >
-                          {r.unit}
-                          <ChevronLeft size={14} />
-                        </button>
-                        <small className="mobile-row-note">
-                          {r.owner || r.tenant || "שם לא ידוע"}
-                        </small>
+                        <div className={results.identity}>
+                          <bdi className={results.unit}>{r.unit}</bdi>
+                          <span className={results.mobileOnly}>
+                            {r.owner || r.tenant || "שם לא ידוע"}
+                          </span>
+                        </div>
                       </td>
                       <td>
                         {r.owner || r.tenant || "לא ידוע"}
@@ -452,26 +439,35 @@ export function Report({
                         )}
                       </td>
                       <td>
-                        <bdi>{money(r.chargedMinor)}</bdi>
+                        <ReportAmount
+                          value={r.chargedMinor}
+                          currency={m.currency}
+                        />
                       </td>
                       <td>
-                        <bdi>{money(r.actualMinor)}</bdi>
+                        <ReportAmount
+                          value={r.actualMinor}
+                          currency={m.currency}
+                        />
                       </td>
                       <td>
-                        <bdi>{money(r.balanceMinor)}</bdi>
+                        <ReportAmount
+                          value={r.balanceMinor}
+                          currency={m.currency}
+                        />
                       </td>
                       <td>
                         <Pill value={r.status}>{residentLabel[r.status]}</Pill>
                       </td>
                       <td>
                         <button
-                          className="table-link"
+                          className={results.detail}
                           aria-label={"פירוט דירה " + r.unit}
                           onClick={() =>
                             setSelected({ kind: "room", id: r.id })
                           }
                         >
-                          פירוט <ChevronLeft />
+                          <span>פירוט</span> <ChevronLeft aria-hidden="true" />
                         </button>
                       </td>
                     </tr>
@@ -485,12 +481,14 @@ export function Report({
         {tab === "bank" &&
           (count ? (
             <div className="table-scroll" tabIndex={0} aria-label="תנועות בנק">
-              <table className="bank-table">
+              <table className={results.bank}>
                 <thead>
                   <tr>
                     {["תאריך", "תיאור", "סכום", "דירות ששויכו", "מצב", ""].map(
                       (h, i) => (
-                        <th key={i}>{h}</th>
+                        <th scope="col" key={i}>
+                          {h}
+                        </th>
                       ),
                     )}
                   </tr>
@@ -501,32 +499,22 @@ export function Report({
                       <td>
                         <bdi>{localDate(t.date)}</bdi>
                       </td>
-                      <td className="description-cell">
-                        <span className="desktop-cell-text">
-                          {t.description || "ללא תיאור"}
-                        </span>
-                        <button
-                          type="button"
-                          className="mobile-row-link"
-                          aria-label={"בדיקת תנועה " + (t.reference ?? t.id)}
-                          onClick={() =>
-                            setSelected({ kind: "bank", id: t.id })
-                          }
-                        >
-                          {t.description || "ללא תיאור"}
-                          <ChevronLeft size={14} />
-                        </button>
-                        <small className="mobile-row-note">
-                          {localDate(t.date)}
+                      <td className={results.description}>
+                        {t.description || "ללא תיאור"}
+                        <small className={results.mobileOnly}>
+                          <bdi>{localDate(t.date)}</bdi>
                         </small>
                         {t.reference && (
-                          <small className="cell-sub">
+                          <small className={results.desktopOnly}>
                             אסמכתה <bdi>{t.reference}</bdi>
                           </small>
                         )}
                       </td>
                       <td>
-                        <bdi>{amount(t.amountMinor, t.currency)}</bdi>
+                        <ReportAmount
+                          value={t.amountMinor}
+                          currency={t.currency}
+                        />
                       </td>
                       <td>
                         {Array.from(
@@ -542,13 +530,13 @@ export function Report({
                       </td>
                       <td>
                         <button
-                          className="table-link"
+                          className={results.detail}
                           onClick={() =>
                             setSelected({ kind: "bank", id: t.id })
                           }
                           aria-label={"בדיקת תנועה " + (t.reference ?? t.id)}
                         >
-                          בדיקה <ChevronLeft />
+                          <span>בדיקה</span> <ChevronLeft aria-hidden="true" />
                         </button>
                       </td>
                     </tr>
@@ -652,7 +640,7 @@ export function Report({
           ) : (
             <Empty>טרם נרשמו החלטות ידניות בדוח זה.</Empty>
           ))}
-        <div className="pagination">
+        <div className={results.pagination}>
           <span>
             {count
               ? offset +

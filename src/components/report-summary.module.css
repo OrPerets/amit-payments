@@ -1,0 +1,330 @@
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.53fr) minmax(0, 2.04fr) minmax(0, 0.76fr);
+  gap: 12px;
+  margin-block: 20px 8px;
+}
+
+.focus,
+.pair,
+.review {
+  min-width: 0;
+  min-height: 142px;
+  border-radius: 11px;
+}
+
+.focus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px 22px;
+  border: 1px solid #32362e;
+  background:
+    radial-gradient(ellipse at 9% 90%, #3a3e30, transparent 75%),
+    var(--charcoal);
+  color: #fcfbf4;
+  box-shadow: 0 3px 8px #20231f0d;
+}
+
+.focusCopy,
+.metric {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.focusCopy {
+  flex: 1;
+  --maximum: 57px;
+}
+
+.label,
+.reviewLink {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.label svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.6;
+}
+.focus .label {
+  color: #eeeede;
+}
+.focus .label svg {
+  color: #e4c875;
+}
+
+.total {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(14px, var(--fit), var(--maximum));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  letter-spacing: -1px;
+}
+
+.amount .unit {
+  font-size: 0.83em;
+  font-weight: 550;
+}
+
+.total .unit {
+  font-size: 0.47em;
+  font-weight: 540;
+  letter-spacing: normal;
+}
+.focus .total {
+  margin-block: 2px 3px;
+  color: #fff;
+}
+.note {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.note bdi {
+  font-variant-numeric: tabular-nums;
+}
+.focus .note {
+  color: #d5d7c7;
+}
+
+.chart {
+  width: 36%;
+  max-width: 144px;
+  padding-inline-start: 7px;
+  text-align: center;
+  color: #cfd0be;
+}
+
+.chart figcaption {
+  font-size: 12px;
+  line-height: 1.3;
+}
+.bars {
+  height: 57px;
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  margin-top: 3px;
+}
+.column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.track {
+  display: flex;
+  align-items: end;
+  height: 37px;
+  width: 100%;
+  max-width: 13px;
+}
+.track i {
+  width: 100%;
+  min-height: 1px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(#edca71, #b4964f);
+  border-bottom: 1px solid #c5af6f;
+}
+.chartLabel {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 550;
+  color: #d3d3c1;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  padding-block: 18px;
+  border: 1px solid #d9dbd0;
+  background: var(--paper);
+}
+
+.metric {
+  padding-inline: 21px;
+  --maximum: 45px;
+}
+.metric + .metric {
+  border-inline-start: 1px solid #dddfd3;
+}
+.metric .label {
+  color: #555c51;
+}
+.metric .label svg {
+  color: #777d6d;
+}
+.metric .total {
+  margin-block: 9px 5px;
+}
+
+.review {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 16px 20px;
+  border: 1px solid #e3d2a4;
+  background: linear-gradient(135deg, #fbf5e5, #f5e9c8);
+  text-align: start;
+}
+
+.review:hover {
+  border-color: #bea561;
+  box-shadow: 0 2px 7px #74551415;
+}
+.review .label {
+  color: #69541f;
+}
+.review strong {
+  margin-block: 3px 5px;
+  font-size: 47px;
+  font-weight: 640;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.reviewLink {
+  color: #68511b;
+  font-size: 14px;
+}
+.reviewLink svg {
+  width: 15px;
+  height: 15px;
+}
+
+@media (min-width: 761px) and (max-width: 1000px) {
+  .grid {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+  .review {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 42px;
+    padding: 5px 16px;
+    gap: 10px;
+  }
+  .review strong {
+    font-size: 25px;
+    margin: 0;
+  }
+  .reviewLink {
+    margin-inline-start: auto;
+  }
+  .metric {
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width: 760px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+    margin-block: 14px 4px;
+  }
+  .focus,
+  .pair,
+  .review {
+    min-height: auto;
+    border-radius: 8px;
+  }
+  .focus {
+    padding: 11px 15px;
+    min-height: 100px;
+  }
+  .focusCopy {
+    --maximum: 42px;
+  }
+  .focus .total {
+    margin-block: 2px;
+  }
+  .label {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .label svg {
+    width: 15px;
+    height: 15px;
+  }
+  .note,
+  .reviewLink {
+    font-size: 12px;
+  }
+  .chart {
+    width: 35%;
+  }
+  .chart figcaption {
+    font-size: 11px;
+  }
+  .bars {
+    height: 44px;
+    margin-top: 0;
+  }
+  .track {
+    height: 29px;
+  }
+  .chartLabel {
+    font-size: 10px;
+  }
+  .pair {
+    padding-block: 9px;
+  }
+  .metric {
+    --maximum: 27px;
+    padding-inline: 12px;
+  }
+  .metric .label {
+    min-height: 35px;
+    align-items: flex-start;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .metric .label svg {
+    width: 12px;
+    height: 12px;
+    margin-top: 3px;
+  }
+  .metric .total {
+    margin-block: 2px;
+    letter-spacing: -0.25px;
+  }
+  .review {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 40px;
+    padding: 6px 12px;
+    gap: 8px;
+  }
+  .review strong {
+    font-size: 21px;
+    margin: 0;
+  }
+  .reviewLink {
+    margin-inline-start: auto;
+    gap: 5px;
+  }
+  .reviewLink svg {
+    width: 12px;
+  }
+}

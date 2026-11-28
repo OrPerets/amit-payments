@@ -30,6 +30,7 @@ export function ReconciliationApp({
   const [error, setError] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
   const analysis = useRef<AgentAnalysis | null>(null);
+  const cancelRunRef = useRef<(() => Promise<void>) | null>(null);
   useEffect(() => {
     if (!busy && !report) return;
     const prevent = (e: BeforeUnloadEvent) => {
@@ -59,6 +60,7 @@ export function ReconciliationApp({
   async function logout() {
     setLoggingOut(true);
     try {
+      await cancelRunRef.current?.();
       const res = await fetch("/api/auth/logout", {
         method: "POST",
         cache: "no-store",
@@ -85,13 +87,14 @@ export function ReconciliationApp({
     setReport(reconcile(analysis.current, [...report.decisions, d]));
   }
   return (
-    <div className="app-shell">
+    <div className={report ? "app-shell report-shell" : "app-shell"}>
       <a href="#main" className="skip-link">
         דלגו לתוכן
       </a>
       <Header
         authenticated={signedIn}
         demo={false}
+        showReportTitle={!!report}
         onExit={exit}
         onPrivacy={() => setPrivacy(true)}
       />
@@ -113,6 +116,7 @@ export function ReconciliationApp({
           onResult={show}
           onBusy={setBusy}
           aiConfigured={aiConfigured}
+          cancelRunRef={cancelRunRef}
         />
       ) : (
         <Entry

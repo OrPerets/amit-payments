@@ -5,6 +5,7 @@ import {
   useState,
   type DragEvent,
   type FormEvent,
+  type RefObject,
 } from "react";
 import {
   ArrowLeft,
@@ -17,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import type { AgentAnalysis } from "@/domain/types";
+import { AnalysisRunClient } from "@/lib/analysis-run-client";
 import { Button } from "./ui/button";
 import { Message, UsageLine, type Usage, type RunInfo } from "./common";
 
@@ -28,23 +30,6 @@ const stages = {
   validate: "אימות הסכומים",
 };
 type Stage = keyof typeof stages;
-type StreamEvent =
-  | {
-      type: "progress";
-      stage: Stage;
-      message: string;
-      completed: number;
-      total: number;
-      elapsedMs: number;
-      usage: Usage;
-    }
-  | { type: "error"; message: string; usage?: Usage; elapsedMs?: number }
-  | {
-      type: "result";
-      analysis: AgentAnalysis;
-      elapsedMs: number;
-      usage: Usage;
-    };
 function FileBox({
   bank,
   file,
@@ -138,9 +123,11 @@ export function UploadScreen({
   onResult,
   aiConfigured,
   onBusy,
+  cancelRunRef,
 }: {
   onResult: (a: AgentAnalysis, info: RunInfo) => void;
   aiConfigured: boolean;
+  cancelRunRef?: RefObject<(() => Promise<void>) | null>;
   onBusy: (v: boolean) => void;
 }) {
   const [bank, setBank] = useState<File | null>(null);
@@ -150,12 +137,65 @@ export function UploadScreen({
   const [stage, setStage] = useState<Stage>("prepare");
   const [usage, setUsage] = useState<Usage>();
   const [elapsed, setElapsed] = useState(0);
-  const controller = useRef<AbortController | null>(null);
-  useEffect(() => () => controller.current?.abort(), []);
+  const [notice, setNotice] = useState("");
+  const [loginRequired, setLoginRequired] = useState(false);
+  const [canRestore, setCanRestore] = useState(true);
+  const client = useRef<AnalysisRunClient | null>(null);
+  const callbacks = useRef({ onBusy, onResult });
+  useEffect(() => {
+    callbacks.current = { onBusy, onResult };
+  }, [onBusy, onResult]);
+  useEffect(() => {
+    const observer = new AnalysisRunClient({
+      start(savedInTab) {
+        setWorking(true);
+        setLoginRequired(false);
+        setCanRestore(savedInTab);
+        setError("");
+        setElapsed(0);
+        setUsage(undefined);
+        setStage("prepare");
+        callbacks.current.onBusy(true);
+      },
+      notice(text) {
+        setNotice(text);
+      },
+      progress(event) {
+        setStage(event.stage);
+        setElapsed(event.elapsedMs);
+        setUsage(event.usage);
+      },
+      result(event) {
+        callbacks.current.onResult(event.analysis, {
+          usage: event.usage,
+          elapsedMs: event.elapsedMs,
+        });
+      },
+      end(failure) {
+        callbacks.current.onBusy(false);
+        setWorking(false);
+        setLoginRequired(failure?.sessionExpired === true);
+        setNotice("");
+        if (failure) {
+          setError(failure.message);
+          if (failure.usage) setUsage(failure.usage);
+          if (failure.elapsedMs !== undefined) setElapsed(failure.elapsedMs);
+        }
+      },
+    });
+    client.current = observer;
+    if (cancelRunRef) cancelRunRef.current = observer.cancel;
+    observer.connect();
+    return () => {
+      observer.disconnect();
+      client.current = null;
+      if (cancelRunRef) cancelRunRef.current = null;
+    };
+  }, [cancelRunRef]);
   function choose(role: "bank" | "collection", file: File | null) {
     const setter = role === "bank" ? setBank : setCollection;
     const other = role === "bank" ? collection : bank;
-    setError("");
+    if (!loginRequired) setError("");
     setUsage(undefined);
     if (file && !/\.(pdf|xlsx|csv)$/i.test(file.name)) {
       setError("יש לבחור קובץ PDF, XLSX או CSV.");
@@ -167,87 +207,21 @@ export function UploadScreen({
     }
     setter(file);
   }
-  async function run(e: FormEvent) {
+  function run(e: FormEvent) {
     e.preventDefault();
-    if (!bank || !collection || !aiConfigured || controller.current) return;
-    setError("");
-    setWorking(true);
-    onBusy(true);
-    setElapsed(0);
-    setUsage(undefined);
-    setStage("prepare");
-    const abort = new AbortController();
-    controller.current = abort;
-    try {
-      const form = new FormData();
-      form.set("bank", bank);
-      form.set("collection", collection);
-      form.set("consent", "true");
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        body: form,
-        signal: abort.signal,
-        cache: "no-store",
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || "הבקשה נכשלה. בדקו את הקבצים ונסו שוב.");
-      }
-      if (!res.body) throw new Error("לא התקבלה תשובה מהשרת.");
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let gotResult = false;
-      async function consume(line: string) {
-        if (!line.trim()) return;
-        const event = JSON.parse(line) as StreamEvent;
-        if (event.type === "progress") {
-          setStage(event.stage);
-          setUsage(event.usage);
-          setElapsed(event.elapsedMs);
-          return;
-        }
-        if (event.type === "error") {
-          if (event.usage) setUsage(event.usage);
-          if (event.elapsedMs !== undefined) setElapsed(event.elapsedMs);
-          throw new Error(event.message);
-        }
-        if (event.type === "result") {
-          gotResult = true;
-          onResult(event.analysis, {
-            usage: event.usage,
-            elapsedMs: event.elapsedMs,
-          });
-        }
-      }
-      while (true) {
-        const { done, value } = await reader.read();
-        buffer += decoder.decode(value, { stream: !done });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) await consume(line);
-        if (done || gotResult) break;
-      }
-      if (!gotResult && buffer.trim()) await consume(buffer);
-      if (!gotResult) throw new Error("החיבור לשרת הסתיים לפני השלמת ההתאמה.");
-    } catch (e) {
-      if (abort.signal.aborted)
-        setError("העיבוד הופסק. ייתכן חיוב עבור עיבוד שכבר בוצע.");
-      else if (e instanceof TypeError)
-        setError("החיבור לשרת נכשל. בדקו את החיבור ונסו שוב.");
-      else
-        setError(
-          e instanceof SyntaxError
-            ? "התקבלה תשובה לא תקינה מהשרת."
-            : e instanceof Error
-              ? e.message
-              : "הניתוח נכשל.",
-        );
-    } finally {
-      controller.current = null;
-      setWorking(false);
-      onBusy(false);
-    }
+    if (
+      !bank ||
+      !collection ||
+      !aiConfigured ||
+      loginRequired ||
+      !client.current
+    )
+      return;
+    const form = new FormData();
+    form.set("bank", bank);
+    form.set("collection", collection);
+    form.set("consent", "true");
+    void client.current.start(form);
   }
   const stageIndex = Object.keys(stages).indexOf(stage);
   if (working) {
@@ -298,7 +272,17 @@ export function UploadScreen({
               </li>
             ))}
           </ol>
-          <Button variant="outline" onClick={() => controller.current?.abort()}>
+          {notice && <p role="status">{notice}</p>}
+          {!canRestore && (
+            <p>
+              הדפדפן לא אפשר לשמור את מזהה העיבוד. השאירו את הלשונית פתוחה כדי
+              לקבל את הדוח.
+            </p>
+          )}
+          <Button
+            variant="outline"
+            onClick={() => void client.current?.cancel().catch(() => {})}
+          >
             הפסקת העיבוד
           </Button>
         </section>
@@ -326,6 +310,11 @@ export function UploadScreen({
           />
         </div>
         {error && <Message>{error}</Message>}
+        {loginRequired && (
+          <Button type="button" onClick={() => window.location.reload()}>
+            כניסה מחדש
+          </Button>
+        )}
         {usage && error && <UsageLine usage={usage} elapsedMs={elapsed} />}
         {!aiConfigured && (
           <Message kind="info">חיבור OpenAI טרם הוגדר בשרת.</Message>
@@ -333,7 +322,7 @@ export function UploadScreen({
         <div className="upload-actions">
           <Button
             type="submit"
-            disabled={!bank || !collection || !aiConfigured}
+            disabled={!bank || !collection || !aiConfigured || loginRequired}
           >
             שליחת המסמכים לניתוח <ArrowLeft />
           </Button>

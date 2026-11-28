@@ -1,0 +1,446 @@
+.panel {
+  min-width: 0;
+  margin-top: 14px;
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid #dadcd1;
+  border-radius: 11px;
+  box-shadow: 0 2px 7px #41412a06;
+}
+
+.toolbar,
+.tabs,
+.tabs button,
+.filters,
+.detail,
+.pagination,
+.pagination > div,
+.identity {
+  display: flex;
+  align-items: center;
+}
+
+.toolbar {
+  justify-content: space-between;
+  gap: 10px;
+  padding-inline: 18px;
+  border-bottom: 1px solid #dcdfd4;
+}
+
+.tabs {
+  gap: clamp(8px, 1.3vw, 17px);
+}
+
+.tabs button {
+  position: relative;
+  gap: 5px;
+  min-height: 54px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: #63675d;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tabs button[aria-current] {
+  color: #473a1c;
+  font-weight: 730;
+}
+
+.tabs button[aria-current]::after {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: #b28a30;
+  content: "";
+}
+
+.tabs button:hover,
+.detail:hover {
+  color: var(--gold-dark);
+  background: #faf8ef;
+}
+
+.tabs button:focus-visible {
+  outline-offset: -3px;
+}
+
+.tabs svg {
+  width: 15px;
+  height: 15px;
+}
+
+.badge {
+  min-width: 15px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #f4ebcf;
+  color: #695327;
+  font-size: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.filters {
+  gap: 7px;
+  min-width: 0;
+}
+
+.search,
+.filter {
+  position: relative;
+  min-width: 0;
+}
+
+.search {
+  width: clamp(150px, 14vw, 220px);
+}
+
+.filters svg {
+  position: absolute;
+  inset-inline-start: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  color: #666d60;
+  pointer-events: none;
+}
+
+.filters input,
+.filters select {
+  width: 100%;
+  min-height: 32px;
+  padding-block: 3px;
+  padding-inline-start: 29px;
+  border: 1px solid #d8dbd0;
+  border-radius: 5px;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.filters select {
+  width: auto;
+  max-width: 15em;
+  padding-inline-end: 5px;
+}
+
+.panel table {
+  font-size: 16px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel th,
+.panel td {
+  height: 47px;
+  padding: 7px clamp(9px, 1.25vw, 17px);
+  border: 0;
+  border-block-end: 1px solid #e8eae2;
+}
+
+.panel th {
+  height: 35px;
+  background: #f6f7f2;
+  color: #62675c;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.panel :is(th, td):first-child {
+  padding-inline-start: 24px;
+}
+
+.panel tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.rooms td:nth-child(2),
+.description,
+.bank td:nth-child(4) {
+  max-width: 24em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rooms td:nth-child(2),
+.description {
+  font-weight: 620;
+}
+
+.rooms td:nth-child(5) {
+  font-weight: 710;
+}
+
+.panel td small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 450;
+}
+
+.identity {
+  gap: 5px;
+}
+
+.unit {
+  display: inline-grid;
+  min-width: 29px;
+  min-height: 25px;
+  max-width: 10em;
+  place-items: center;
+  padding-inline: 4px;
+  border: 1px solid #dedfd4;
+  border-radius: 4px;
+  background: #f9faf6;
+  color: #51584b;
+  font-size: 15px;
+  font-weight: 680;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  min-height: 30px;
+  gap: 3px;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #73591f;
+  font-size: 14px;
+  font-weight: 620;
+}
+
+.detail svg {
+  width: 14px;
+  height: 14px;
+}
+
+.panel :global(.pill) {
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-weight: 670;
+}
+
+.panel :global(.pill) i {
+  width: 5px;
+  height: 5px;
+}
+
+.panel :global(.pill-credit) {
+  color: #505f49;
+  background: #edf0e7;
+}
+
+.panel :global(.pill-review) {
+  color: #694b10;
+  background: #f5e7bd;
+}
+
+.panel :global(.pill-review) i {
+  width: 6px;
+  height: 6px;
+  border: 1.5px solid currentColor;
+  background: transparent;
+}
+
+.pagination {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 21px;
+  border-top: 1px solid #e5e6dd;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.pagination > div {
+  gap: 6px;
+}
+
+.panel .mobileOnly {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    gap: 0;
+  }
+
+  .tabs {
+    padding-inline: 12px;
+  }
+
+  .filters {
+    padding: 7px 10px;
+    border-top: 1px solid #e1e3d8;
+  }
+
+  .search {
+    flex: 1;
+  }
+}
+
+@media (max-width: 760px) {
+  .panel {
+    margin-top: 10px;
+    border-radius: 8px;
+  }
+
+  .tabs {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0 4px;
+    padding-inline: 7px;
+  }
+
+  .tabs button {
+    min-height: 37px;
+    gap: 3px;
+    font-size: 13px;
+  }
+
+  .tabs button svg {
+    display: none;
+  }
+
+  .tabs button[aria-current] svg {
+    display: block;
+    width: 13px;
+    height: 13px;
+  }
+
+  .filters {
+    gap: 6px;
+    padding: 7px 8px;
+  }
+
+  .filter {
+    max-width: 45%;
+  }
+
+  .filters input,
+  .filters select {
+    max-width: 100%;
+    min-height: 30px;
+    font-size: 14px;
+  }
+
+  .panel th,
+  .panel td {
+    height: 43px;
+    padding: 6px clamp(3px, 1.4vw, 8px);
+    font-size: 15px;
+  }
+
+  .panel th {
+    height: 29px;
+    font-size: 12px;
+  }
+
+  .panel :is(th, td):first-child,
+  .bank :is(th, td):nth-child(2) {
+    padding-inline-start: 10px;
+  }
+
+  .rooms :is(th, td):is(:nth-child(2), :nth-child(3), :nth-child(4)),
+  .bank :is(th, td):is(:first-child, :nth-child(4)),
+  .panel .desktopOnly,
+  .detail span {
+    display: none;
+  }
+
+  .panel .mobileOnly {
+    display: inline;
+  }
+
+  .description .mobileOnly {
+    display: block;
+  }
+
+  .rooms td:first-child,
+  .description {
+    max-width: 11em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .identity {
+    gap: 5px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .unit {
+    min-width: 21px;
+    min-height: 21px;
+    max-width: 40%;
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+
+  .panel :global(.pill) {
+    gap: 3px;
+    padding: 3px 5px;
+    font-size: 12px;
+  }
+
+  .panel :global(.pill) i {
+    width: 4px;
+    height: 4px;
+  }
+
+  .panel tbody tr {
+    position: relative;
+  }
+
+  .panel :is(th, td):last-child {
+    width: 24px;
+    padding-inline: 0 3px;
+  }
+
+  .detail {
+    min-width: 24px;
+    min-height: 30px;
+    justify-content: center;
+    margin-inline-start: auto;
+  }
+
+  /* A single details button gives touch users the whole row as its target. */
+  .detail::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+
+  .pagination {
+    padding: 7px 11px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .tabs {
+    column-gap: 2px;
+    padding-inline: 4px;
+  }
+
+  .tabs button[aria-current] svg {
+    display: none;
+  }
+
+  .tabs button {
+    padding-inline: 1px;
+  }
+}

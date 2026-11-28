@@ -4,6 +4,7 @@ import ExcelJS from "exceljs";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { verifyBackgroundRecovery } from "./browser-background.mjs";
 
 const production = process.argv.includes("--production");
 const base = production
@@ -90,7 +91,11 @@ try {
   assert.equal(await page.getByRole("checkbox").count(), 0);
   let analysisRequests = 0;
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/api/analyze") analysisRequests++;
+    if (
+      request.method() === "POST" &&
+      new URL(request.url()).pathname === "/api/analyze"
+    )
+      analysisRequests++;
   });
   assert.ok(await run.isDisabled());
   const bank =
@@ -117,19 +122,22 @@ try {
   assert.equal(await run.isEnabled(), !aiUnavailable);
   if (live) {
     assert.ok(await run.isEnabled());
-    const resPromise = page.waitForResponse(
-      (r) => new URL(r.url()).pathname === "/api/analyze",
+    const start = page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === "/api/analyze" &&
+        r.request().method() === "POST",
+    );
+    const terminal = page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === "/api/analyze" &&
+        r.request().method() === "GET" &&
+        r.status() === 200,
+      { timeout: 330_000 },
     );
     await run.click();
-    const res = await resPromise;
-    assert.equal(res.status(), 200);
+    assert.equal((await start).status(), 202);
+    const final = await (await terminal).json();
     assert.equal(analysisRequests, 1);
-    const events = (await res.text())
-      .trim()
-      .split("\n")
-      .map((s) => JSON.parse(s));
-    assert.ok(events.some((e) => e.type === "progress"));
-    const final = events.at(-1);
     assert.equal(final.type, "result", final.message);
     await page.getByRole("heading", { name: "סיכום הגבייה" }).waitFor();
     const output = await workbook();
@@ -175,14 +183,32 @@ try {
       "../src/domain/demo.ts",
       import.meta.url,
     );
-    await page.route("**/api/analyze", (route) =>
-      route.fulfill({
-        contentType: "application/x-ndjson",
-        body: JSON.stringify({ type: "result", analysis: demoAnalysis }) + "\n",
-      }),
-    );
+    let submittedKey;
+    let statusReads = 0;
+    await page.route("**/api/analyze", (route) => {
+      const req = route.request();
+      const key = req.headers()["x-analysis-run"];
+      if (req.method() === "POST") {
+        assert.match(key, /^[a-f0-9]{64}$/);
+        submittedKey = key;
+        // The server accepted the upload; the browser lost its acknowledgement.
+        return route.abort("connectionreset");
+      }
+      assert.equal(key, submittedKey);
+      if (req.method() === "DELETE") return route.fulfill({ status: 204 });
+      assert.equal(req.method(), "GET");
+      if (++statusReads === 1) return route.abort("connectionreset");
+      return route.fulfill({
+        json: { type: "result", analysis: demoAnalysis },
+      });
+    });
     await run.click();
     await page.getByRole("heading", { name: "סיכום הגבייה" }).waitFor();
+    assert.equal(analysisRequests, 1);
+    assert.ok(statusReads >= 2);
+    await page.getByRole("img", { name: /חוב לפי דירה/ }).waitFor();
+    const coverage = page.locator("details.coverage");
+    assert.equal(await coverage.evaluate((details) => details.open), false);
     await shot("report");
     await page
       .getByRole("button", { name: "פירוט דירה 1", exact: true })
@@ -209,12 +235,25 @@ try {
     );
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "דירות", exact: true }).click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const visibleRooms = await page
+      .getByRole("button", { name: /^פירוט דירה / })
+      .evaluateAll(
+        (buttons) =>
+          buttons.filter((button) => {
+            const row = button.closest("tr").getBoundingClientRect();
+            return row.top >= 0 && row.bottom <= window.innerHeight;
+          }).length,
+      );
+    assert.ok(visibleRooms >= 5, "Five sample apartments fit at 390 × 844");
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth + 1,
       ),
     );
     await shot("mobile-report");
+    if (!production)
+      await verifyBackgroundRecovery({ base, page, analysis: demoAnalysis });
   }
   assert.deepEqual(issues, []);
   console.log(

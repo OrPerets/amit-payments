@@ -103,8 +103,12 @@ function tokenFromRequest(request: Request) {
     .find((v) => v.startsWith(SESSION_COOKIE + "="))
     ?.slice(SESSION_COOKIE.length + 1);
 }
+export function authenticatedSession(request: Request) {
+  const token = tokenFromRequest(request);
+  return token && validSession(token) ? token : null;
+}
 export async function requireSession(request: Request) {
-  return validSession(tokenFromRequest(request));
+  return authenticatedSession(request) !== null;
 }
 export function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
