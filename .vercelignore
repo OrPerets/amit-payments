@@ -1,0 +1,15 @@
+.env*
+.codex-attachments
+private
+uploads
+tests
+*.pdf
+*.PDF
+*.xlsx
+*.csv
+.next/
+node_modules/
+*.tsbuildinfo
+.DS_Store
+test-results/
+playwright-report/

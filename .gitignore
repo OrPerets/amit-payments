@@ -1,0 +1,17 @@
+node_modules/
+.next/
+.env*
+!.env.example
+.vercel/
+.DS_Store
+*.tsbuildinfo
+.codex-attachments/
+/private/
+/uploads/
+/test-results/
+/playwright-report/
+*.pdf
+*.PDF
+*.xlsx
+*.csv
+.vercel
